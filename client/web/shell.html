@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Snowbird '84</title>
+<meta name="description" content="A multiplayer sandbox set in 1980s Miami. Farm, dig, build, trade and smuggle with friends, in the browser.">
+<meta property="og:title" content="Snowbird '84"><meta property="og:description" content="A multiplayer sandbox set in 1980s Miami. Play in the browser with friends.">
+<style>
+html,body{margin:0;height:100%;background:#20113c;overflow:hidden;touch-action:none;color:#fff4e3;font:500 16px system-ui,sans-serif}
+#canvas{display:block;outline:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;text-align:center;background:linear-gradient(#2a1758,#a83f8f 60%,#ff6f91)}
+#load b{font-size:34px;letter-spacing:.12em;color:#ffb3d6}
+#bar{width:260px;height:10px;border-radius:5px;background:#1b0f3466;margin:auto;overflow:hidden}#fill{height:100%;width:0;background:#8ff4ff}
+</style>$GODOT_HEAD_INCLUDE</head>
+<body><canvas id="canvas" tabindex="0"></canvas>
+<div id="load"><b>SNOWBIRD '84</b><div id="bar"><div id="fill"></div></div><div id="note">Loading Miami</div></div>
+<script src="$GODOT_URL"></script>
+<script>
+const cfg=$GODOT_CONFIG, missing=Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED}), note=document.getElementById('note');
+document.addEventListener('contextmenu',e=>e.preventDefault());
+if(missing.length)note.textContent='This browser is missing: '+missing.join(', ');
+else new Engine(cfg).startGame({onProgress:(c,t)=>{if(t>0)document.getElementById('fill').style.width=(c/t*100)+'%'}}).then(()=>document.getElementById('load').remove(),e=>{note.textContent='Could not start: '+(e.message||e)});
+</script></body></html>

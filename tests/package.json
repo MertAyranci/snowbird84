@@ -1,0 +1,1 @@
+{"name":"snowbird-tests","private":true,"type":"module","dependencies":{"@heroiclabs/nakama-js":"^2.8.0"},"scripts":{"test":"node server.test.mjs"}}
