@@ -37,3 +37,7 @@ node restart.mjs before     # restart the server, then: node restart.mjs after
 - After a client change: `tools/build-web.sh && node deploy/pack.mjs`, then commit `deploy/web`.
 
 More in `docs/`: architecture, dependencies, roadmap, risks, content.
+
+## Quick try-out in GitHub Codespaces
+
+Open https://codespaces.new/MertAyranci/snowbird84 and click **Create codespace**. `deploy/codespace.sh` builds the game, starts it with its own database, makes port 10000 public and prints the link to share. The game is online only while the codespace runs; accounts and progress are kept until the codespace is deleted.

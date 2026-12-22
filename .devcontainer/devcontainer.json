@@ -1,0 +1,7 @@
+{
+  "name": "Snowbird '84 game server",
+  "image": "mcr.microsoft.com/devcontainers/universal:linux",
+  "forwardPorts": [10000],
+  "portsAttributes": { "10000": { "label": "Snowbird '84", "onAutoForward": "notify" } },
+  "postAttachCommand": "bash deploy/codespace.sh"
+}
