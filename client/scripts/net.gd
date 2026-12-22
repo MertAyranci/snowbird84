@@ -3,6 +3,7 @@ extends Node
 
 signal message(op: int, data: Variant)
 signal lost()
+signal crew(who: String, t: String)
 const MOVE := 1
 const PUNCH := 2
 const USE := 3
@@ -122,6 +123,9 @@ func connect_socket() -> bool:
 	socket.closed.connect(_closed)
 	socket.received_match_state.connect(func(m: NakamaRTAPI.MatchData) -> void:
 		if m.match_id == match_id or match_id == "": message.emit(m.op_code, JSON.parse_string(m.data)))
+	socket.received_notification.connect(func(n: NakamaAPI.ApiNotification) -> void:
+		var c: Variant = JSON.parse_string(n.content)
+		if n.code == 10 and c is Dictionary: crew.emit(str(c.get("name", "")), str(c.get("t", ""))))
 	return true
 
 func _closed(_e: Variant = null) -> void:

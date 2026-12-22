@@ -143,7 +143,7 @@ func _crop(s: Sprite2D, i: int) -> bool:
 	var src := Db.item(int(m.c) if crop else int(m.get("s", 0)) + Db.SEED)
 	var p := clampf((Net.now() - float(m.get("at", 0))) / 1000.0 / float(src.get("grow", 60)), 0, 1)
 	var st := 3 if p >= 1.0 else int(p * 3.0)
-	(s.texture as AtlasTexture).region = Rect2((st * 64), (int(m.c) - 150) * 64, 64, 64) if crop else Rect2(st * 64, 256, 64, 64)
+	(s.texture as AtlasTexture).region = Rect2((st * 64), (5 if int(m.c) == 154 else int(m.c) - 150) * 64, 64, 64) if crop else Rect2(st * 64, 256, 64, 64)
 	if not crop and s.get_child_count() == 0:
 		var ic := Sprite2D.new()
 		ic.texture = Db.icon(int(m.get("s", 2)))

@@ -60,4 +60,21 @@ sfx('dice', sum(np.roll(lp(rng.normal(0, 1, int(.5 * SR)), 5200) * env(int(.5 * 
 sfx('eat', sum(np.roll(lp(rng.normal(0, 1, int(.5 * SR)), 1700) * env(int(.5 * SR), .004, .03), int(d * SR)) for d in (0, .14, .28)), .5)
 def amb(name, x): n = int(1 * SR); w = np.linspace(0, 1, n); y = x[n:].copy(); y[-n:] = y[-n:] * (1 - w) + x[:n] * w; write(name, y, None, 1, .4)
 n = int(9 * SR); t = np.arange(n) / SR; amb('amb_beach', lp(rng.normal(0, 1, n), 900) * (.35 + .65 * np.sin(np.pi * t / 4) ** 2)); amb('amb_rain', hp(lp(rng.normal(0, 1, n), 5200), 500)); amb('amb_swamp', np.sin(2 * np.pi * 4300 * t) * (np.sin(2 * np.pi * 21 * t) > 0) * (.5 + .5 * np.sin(2 * np.pi * .5 * t)) * .25 + lp(rng.normal(0, .5, n), 500) * .5)
+# --- the cocaine war: harder songs and weapon sounds ---
+hitmel = [(k + b * 64, m, d) for b in (1, 2, 3) for k, m, d in ((0, 64, 3), (3, 64, 1), (6, 67, 2), (8, 71, 4), (14, 70, 2), (16, 64, 3), (22, 62, 2), (24, 59, 6), (32, 64, 3), (35, 64, 1), (38, 67, 2), (40, 74, 4), (46, 71, 2), (48, 72, 6), (56, 70, 6))]
+song('music_hit', 128, [Em, Em, [48, 52, 55, 60], [47, 51, 54, 59]], 16, hitmel, 2, 5, 0, 1200)
+runmel = [(64, 74, 6), (72, 77, 6), (80, 81, 12), (96, 79, 6), (104, 76, 6), (112, 72, 14), (128, 74, 4), (132, 77, 4), (136, 81, 8), (144, 84, 10), (156, 81, 4), (160, 79, 8), (168, 76, 8), (176, 77, 14)]
+song('music_run', 110, [Dm, [46, 50, 53, 58], F, C], 16, runmel, 2, 3, 0, 2100)
+N = lambda d: rng.normal(0, 1, int(d * SR)); E2 = lambda d, a, k: env(int(d * SR), a, k)
+sfx('shotgun', lp(N(.6), 2600) * E2(.6, .0005, .11) * 1.3 + np.sin(2 * np.pi * 52 * T(.6)) * E2(.6, .001, .12) + np.roll(hp(N(.6), 3000) * E2(.6, .001, .012), int(.3 * SR)) * .3, .9)
+sfx('smg', lp(N(.16), 4600) * E2(.16, .0005, .028) + np.sin(2 * np.pi * 95 * T(.16)) * E2(.16, .001, .03), .65)
+sfx('silenced', hp(lp(N(.16), 3000), 500) * E2(.16, .001, .024) + np.sin(2 * np.pi * 210 * T(.16)) * E2(.16, .001, .014) * .5, .4)
+sfx('whoosh', lp(hp(N(.18), 500), 2400) * np.sin(np.pi * T(.18) / .18) ** 2, .35)
+sfx('slash', hp(N(.22), 3800) * E2(.22, .002, .03) + lp(N(.22), 900) * E2(.22, .004, .05) * .9, .6)
+sfx('splat', lp(N(.35), 700) * E2(.35, .002, .06) + sum(np.roll(lp(N(.35), 1800) * E2(.35, .001, .01), int(d * SR)) for d in (.05, .09, .15, .2)) * .5, .75)
+sfx('kick', np.sin(2 * np.pi * (120 * T(.35) - 130 * T(.35) ** 2)) * E2(.35, .001, .07) + lp(N(.35), 2200) * E2(.35, .0005, .05), .85)
+sfx('dead', lp(saw(55, int(1.2 * SR), .02) + saw(58, int(1.2 * SR), .02), 700) * E2(1.2, .002, .35), .7)
+sfx('rank', reverb(np.concatenate([tone([64, 71, 76, 83, 88], .22, .3, .11), np.zeros(SR // 2)]), 1.4, .35), .6)
+sfx('crash', lp(N(.7), 3200) * E2(.7, .0005, .13) + hp(N(.7), 4200) * E2(.7, .02, .15) * .5 + np.sin(2 * np.pi * 45 * T(.7)) * E2(.7, .001, .1), .85)
+t2 = T(3.0); sfx('plane', lp(np.sign(np.sin(2 * np.pi * np.cumsum(82 - 14 * t2 / 3) / SR)) + N(3.0) * .3, 420) * np.sin(np.pi * t2 / 3.0) ** 2, .45)
 print('audio done')

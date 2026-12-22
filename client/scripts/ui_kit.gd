@@ -1,10 +1,15 @@
 class_name UiKit
-## Shared look of the interface: cream hotel stationery, teal ink, coral buttons.
+## Shared look of the interface: midnight glass, hot pink and cyan neon.
 
-const INK := Color("2b1a3f")
+const INK := Color("12081f")
+const TEXT := Color("f7ecff")
+const SOFT := Color("b7a3d0")
+const CYAN := Color("4ff0ff")
+const PINK := Color("ff3f93")
+const PANEL := Color(0.075, 0.035, 0.14, 0.96)
 const CREAM := Color("fff4e3")
 const TEAL := Color("14757c")
-const CORAL := Color("ff6377")
+const CORAL := Color("ff3f93")
 const AQUA := Color("9be8df")
 const LEMON := Color("ffd76e")
 const SAND := Color("f1dcc0")
@@ -38,36 +43,38 @@ static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font
 	t.default_font_size = 16
-	t.set_color("font_color", "Label", INK)
-	for st: Array in [["normal", CORAL], ["hover", Color("ff7f8f")], ["pressed", Color("d94a60")], ["disabled", Color("d9c8b8")]]:
+	t.set_color("font_color", "Label", TEXT)
+	for st: Array in [["normal", CORAL], ["hover", Color("ff6fb0")], ["pressed", Color("d02a72")], ["disabled", Color("3a2a52")]]:
 		var s := box(st[1], 6, 0, INK, 8)
 		s.content_margin_left = 14
 		s.content_margin_right = 14
-		if st[0] != "pressed" and st[0] != "disabled": s.border_width_bottom = 3; s.border_color = Color("b83a52")
+		if st[0] != "pressed" and st[0] != "disabled": s.border_width_bottom = 3; s.border_color = Color("8f1450")
 		t.set_stylebox(st[0], "Button", s)
-	t.set_stylebox("focus", "Button", box(Color(0, 0, 0, 0), 6, 2, TEAL))
+	t.set_stylebox("focus", "Button", box(Color(0, 0, 0, 0), 6, 2, CYAN))
 	t.set_font("font", "Button", font_b)
-	for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: t.set_color(k, "Button", Color("3a0f22"))
-	t.set_color("font_disabled_color", "Button", Color("8a7a70"))
+	for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: t.set_color(k, "Button", Color("22021a"))
+	t.set_color("font_disabled_color", "Button", Color("8d7aa8"))
 	for c: String in ["LineEdit", "TextEdit"]:
-		t.set_stylebox("normal", c, box(Color.WHITE, 5, 2, Color("cdb79a"), 8))
-		t.set_stylebox("focus", c, box(Color(0, 0, 0, 0), 5, 2, TEAL, 8))
-		t.set_color("font_color", c, INK)
-		t.set_color("caret_color", c, INK)
-		t.set_color("font_placeholder_color", c, Color("7d6c6a"))
-	t.set_stylebox("panel", "PanelContainer", box(CREAM, 10, 3, TEAL, 14))
-	t.set_stylebox("scroll", "VScrollBar", box(SAND, 4, 0, INK, 3))
-	t.set_stylebox("grabber", "VScrollBar", box(TEAL, 4))
-	t.set_stylebox("grabber_highlight", "VScrollBar", box(TEAL.lightened(0.2), 4))
-	t.set_stylebox("slider", "HSlider", box(SAND, 4, 0, INK, 3))
+		t.set_stylebox("normal", c, box(Color("1e1036"), 5, 2, Color("5a3f86"), 8))
+		t.set_stylebox("focus", c, box(Color(0, 0, 0, 0), 5, 2, CYAN, 8))
+		t.set_color("font_color", c, TEXT)
+		t.set_color("caret_color", c, CYAN)
+		t.set_color("font_placeholder_color", c, SOFT)
+	t.set_stylebox("panel", "PanelContainer", box(PANEL, 10, 2, PINK, 14))
+	t.set_stylebox("scroll", "VScrollBar", box(Color("2a1848"), 4, 0, INK, 3))
+	t.set_stylebox("grabber", "VScrollBar", box(CYAN.darkened(0.25), 4))
+	t.set_stylebox("grabber_highlight", "VScrollBar", box(CYAN, 4))
+	t.set_stylebox("slider", "HSlider", box(Color("2a1848"), 4, 0, INK, 3))
 	t.set_stylebox("grabber_area", "HSlider", box(CORAL, 4, 0, INK, 3))
 	t.set_stylebox("grabber_area_highlight", "HSlider", box(CORAL, 4, 0, INK, 3))
-	t.set_color("font_color", "CheckBox", INK)
-	t.set_color("font_hover_color", "CheckBox", INK)
-	t.set_color("font_pressed_color", "CheckBox", INK)
+	for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]: t.set_stylebox(st, "CheckBox", box(Color(0, 0, 0, 0), 4, 0, INK, 4))
+	t.set_color("font_hover_pressed_color", "CheckBox", TEXT)
+	t.set_color("font_color", "CheckBox", TEXT)
+	t.set_color("font_hover_color", "CheckBox", TEXT)
+	t.set_color("font_pressed_color", "CheckBox", TEXT)
 	return t
 
-static func label(s: String, size := 16, c := INK, f: Font = null, wrap := false) -> Label:
+static func label(s: String, size := 16, c := TEXT, f: Font = null, wrap := false) -> Label:
 	var l := Label.new()
 	l.text = s
 	l.add_theme_font_size_override("font_size", size)
@@ -84,13 +91,12 @@ static func button(s: String, f: Callable, quiet := false) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func() -> void: Sfx.play("ui", 0.6); f.call())
 	if quiet:
-		for st: Array in [["normal", AQUA], ["hover", AQUA.lightened(0.3)], ["pressed", AQUA.darkened(0.15)]]:
-			var x := box(st[1], 6, 0, INK, 8)
+		for st: Array in [["normal", Color("1f1138")], ["hover", Color("33205a")], ["pressed", Color("160a2a")]]:
+			var x := box(st[1], 6, 2, CYAN.darkened(0.2), 7)
 			x.content_margin_left = 12
 			x.content_margin_right = 12
 			b.add_theme_stylebox_override(st[0], x)
-		b.add_theme_color_override("font_color", Color("0c3f44"))
-		b.add_theme_color_override("font_hover_color", Color("0c3f44"))
+		for k: String in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(k, CYAN)
 	return b
 
 static func edit(ph: String, w := 180, mx := 120) -> LineEdit:

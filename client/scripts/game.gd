@@ -10,6 +10,9 @@ var hud := Hud.new()
 var cam := Camera2D.new()
 var tint := CanvasModulate.new()
 var me := Avatar.new()
+var gore := Gore.new()
+var vhs := Vhs.new()
+var hit := {} # state of the hit in this world, empty elsewhere
 var others := {}
 var mobs := {}
 var drops := {}
@@ -20,7 +23,7 @@ var vel := Vector2.ZERO
 var ground := false
 var zoom := 1.55
 var sel := 0
-var touch := {"l": false, "r": false, "j": false, "p": false}
+var touch := {"l": false, "r": false, "j": false, "p": false, "q": false}
 var _ents := Node2D.new()
 var _fx := Node2D.new()
 var _drops := Node2D.new()
@@ -33,11 +36,25 @@ var _cursor := Vector2i(-1, -1)
 var _last_sent := Vector2.ZERO
 var _idle := 0.0
 var _held_break := false
+var _near_at := Vector2i(-1, -1) # the object F would use
+var _near_t := 0.0
+var _tags := Node2D.new()
+var _roll := 0.0
+var _outfit := {
+	"thug": {"look": {"g": 0, "hair": 0}, "wear": {"top": "thug", "hat": "thug"}, "hold": 204}, "gunman": {"look": {"g": 0, "hair": 0}, "wear": {"top": "gunman", "face": 240}, "hold": 205},
+	"heavy": {"look": {"g": 0, "hair": 1}, "wear": {"top": "heavy", "neck": 250}, "hold": 212}, "boss": {"name": "Perla Salazar", "look": {"g": 1, "hair": 3}, "wear": {"top": "boss", "neck": 250}, "hold": 207},
+	"cop": {"name": "Officer", "look": {"g": 0, "hair": 1}, "wear": {"top": "cop", "hat": "cop", "face": 240}, "hold": 204}, "vice": {"name": "Vice Squad", "look": {"g": 0, "hair": 3}, "wear": {"top": "vice", "face": 240}, "hold": 205},
+	"muscle": {"look": {"g": 0, "hair": 0}, "wear": {"top": "muscle", "face": 240}, "hold": 207}}
 
 func _ready() -> void:
 	add_child(back)
 	add_child(tint)
 	add_child(world)
+	gore.world = world
+	add_child(gore)
+	gore.z_index = 3
+	add_child(_tags)
+	_tags.z_index = 7
 	add_child(_drops)
 	add_child(_ents)
 	add_child(_fx)
@@ -49,9 +66,12 @@ func _ready() -> void:
 	add_child(cam)
 	cam.position_smoothing_enabled = false
 	_setup_rain()
+	vhs.layer = 5
+	add_child(vhs)
 	hud.game = self
 	add_child(hud)
 	Net.message.connect(_on)
+	Net.crew.connect(func(who: String, t: String) -> void: hud.crew_chat(who, t))
 
 func _setup_rain() -> void:
 	_rain.amount = 220
@@ -105,6 +125,8 @@ func _on(op: int, d: Variant) -> void:
 			vel = Vector2.ZERO
 		Net.ENV:
 			if d.has("env"): back.env = d.env; Net.sync_clock(d.now); _weather()
+			if d.has("hit"): hit = d.hit; hud.update_hit()
+			if d.has("fronts"): _fronts(d.fronts)
 			if d.has("owner"): world.info.merge(d, true); hud.update_place()
 		Net.GO: hud.travelling(d.to)
 
@@ -116,6 +138,11 @@ func _world(d: Dictionary) -> void:
 	for k: int in mobs: mobs[k].node.queue_free()
 	mobs.clear()
 	world.load_world(d)
+	gore.clear()
+	hit = {}
+	hud.update_hit()
+	for c in _tags.get_children(): c.queue_free()
+	back.pulse = d.name in Db.eco.hits
 	back.set_zone(d.last if not d.zone else d.name, d.indoor)
 	back.env = d.env
 	pos = Vector2(d.x, d.y)
@@ -128,7 +155,7 @@ func _world(d: Dictionary) -> void:
 	ready_ = true
 	hud.arrived()
 	_weather()
-	Sfx.music("music_night" if d.name == "CLUB" else ("music_wild" if d.name in ["EVERGLADES", "KEYS"] else "music_drive"))
+	Sfx.music("music_hit" if d.name in Db.eco.hits else "music_night" if d.name == "CLUB" else ("music_wild" if d.name in ["EVERGLADES", "KEYS"] else "music_drive"))
 
 func _weather() -> void:
 	var r: bool = float(back.env.get("rain", 0)) > 0 and not back.indoor
@@ -162,18 +189,29 @@ func _snap(d: Dictionary) -> void:
 		var o: Dictionary = mobs[id]
 		o.buf.append([float(d.t), Vector2(m[2], m[3])])
 		if o.buf.size() > 20: o.buf.pop_front()
-		if o.node is Avatar: o.node.facing = int(m[4]); o.node.hp = m[5]
+		if o.node is Avatar:
+			var a: Avatar = o.node
+			a.hp = m[5]
+			a.floored = int(m[6]) == 3
+			if int(m[6]) == 2 and a._gun: a.aim = m[7]; a.aim_t = 0.5
+			if is_nan(a.aim): a.facing = int(m[4])
+			if int(m[6]) == 1 and o.get("st", 0) == 0 and m[1] in ["thug", "gunman", "heavy", "boss"]: a.alert = 0.7
+			o.st = int(m[6])
 		else: o.node.scale.x = int(m[4]); o.node.set_meta("hp", m[5]); o.node.queue_redraw()
 	for id: int in mobs.keys():
 		if not seen.has(id): mobs[id].node.queue_free(); mobs.erase(id)
 
 func _mob(t: String) -> Node2D:
-	if t == "cop" or t == "goon":
+	if _outfit.has(t):
 		var a := Avatar.new()
 		a.show_hp = true
 		_ents.add_child(a)
-		a.set_public({"name": "Officer" if t == "cop" else "Hired gun", "look": {"g": 0, "hair": 1 if t == "cop" else 0, "skin": randi() % 4}, "wear": {"top": t, "hat": "cop", "face": 240} if t == "cop" else {"top": t, "face": 240}, "hold": 0, "ride": 0})
-		if t == "cop": Sfx.play("siren", 0.6)
+		var o: Dictionary = _outfit[t].duplicate(true)
+		o.look.skin = randi() % 4
+		if t == "thug": o.hold = [204, 208, 201][randi() % 3]; if randi() % 2: o.wear.erase("hat")
+		if t == "muscle": o.crew = {"color": "4ff0ff"}; o.name = "Muscle"
+		a.set_public(o)
+		if t == "cop" or t == "vice": Sfx.play("siren", 0.6)
 		return a
 	var n := Node2D.new()
 	var s := Sprite2D.new()
@@ -216,24 +254,29 @@ func _effect(d: Dictionary) -> void:
 		"swing":
 			if d.id != Net.me and others.has(d.id): others[d.id].node.swing()
 		"hit": world.crack(int(d.x), int(d.y), d.p); Sfx.play("hit", _near(d.x * 32, d.y * 32))
+		"break" when int(d.id) == 106: _burst(Vector2(d.x * 32 + 16, d.y * 32 + 16), 106); Sfx.play("kick", _near(d.x * 32, d.y * 32)); _shake = maxf(_shake, 3 * _near(d.x * 32, d.y * 32))
 		"break": _burst(Vector2(d.x * 32 + 16, d.y * 32 + 16), int(d.id)); Sfx.play("break", _near(d.x * 32, d.y * 32))
 		"dmg": float_text(Vector2(d.x, d.y), str(int(d.n)), UiKit.LEMON); Sfx.play("hit", _near(d.x, d.y))
 		"hurt":
 			float_text(Vector2(d.x, d.y - 24), "-%d" % int(d.n), Color("ff5a6f"))
 			var a := _who(d.id)
 			if a: a.hurt()
-			if d.id == Net.me: vel = Vector2(d.f * 220, -200); _shake = 5
+			gore.splash(Vector2(d.x, d.y - 4), 0.0 if d.f > 0 else PI, 0.4)
+			if d.id == Net.me: vel = Vector2(d.f * 190, -150); _shake = 6; vhs.jolt = 0.5
 			Sfx.play("hurt", _near(d.x, d.y))
-		"shot":
-			var l := Line2D.new()
-			l.points = [Vector2(d.x + d.f * 18, d.y), Vector2(d.x + d.f * d.d, d.y)]
-			l.width = 2
-			l.default_color = Color("fff0a0")
-			_fx.add_child(l)
-			create_tween().tween_property(l, "modulate:a", 0.0, 0.12).finished.connect(l.queue_free)
-			var s := _who(d.id)
-			if s: s.swing()
-			Sfx.play("shot", _near(d.x, d.y) * 0.8)
+		"shot": _shot(d)
+		"throw": _thrown(d)
+		"mswing":
+			if mobs.has(int(d.m)) and mobs[int(d.m)].node is Avatar: mobs[int(d.m)].node.swing()
+			Sfx.play("whoosh", 0.4)
+		"kill": _kill(d)
+		"plane":
+			var pl := Sprite2D.new()
+			pl.texture = Db.part("plane")
+			pl.position = Vector2(d.x - 1500, 120)
+			_fx.add_child(pl)
+			Sfx.play("plane", 0.7)
+			create_tween().tween_property(pl, "position:x", float(d.x) + 1500, 7.0).finished.connect(pl.queue_free)
 		"cash":
 			float_text(Vector2(d.x, d.y), d.t if d.has("t") else "+" + Db.money(d.n), Color("9dffb0"), 22)
 			Sfx.play("cash", _near(d.x, d.y))
@@ -244,8 +287,86 @@ func _effect(d: Dictionary) -> void:
 			if e: e.do_emote(d.e)
 		"eat": Sfx.play("eat", _near(d.x, d.y))
 		"bust": float_text(Vector2(d.x, d.y - 30), "BUSTED", Color("7fb8ff"), 30); Sfx.play("siren", _near(d.x, d.y))
-		"die": _burst(Vector2(d.x, d.y), 182)
+		"die":
+			var dead := _who(d.id)
+			if dead:
+				var c := Avatar.new()
+				_ents.add_child(c)
+				c.set_public({"look": dead.look, "wear": dead.wear, "hold": 0})
+				gore.splash(Vector2(d.x, d.y), 0.0 if d.f < 0 else PI, 1.6)
+				gore.body(c, Vector2(d.x, d.y), int(d.f))
+			Sfx.play("splat", _near(d.x, d.y))
+			if d.id == Net.me: _shake = 12; vhs.jolt = 1.0; vel = Vector2.ZERO; hud.dead(d.by)
 		"dice": Sfx.play("dice", 0.8)
+
+func _shot(d: Dictionary) -> void:
+	var from := Vector2(d.x, d.y)
+	var a: Avatar = _who(d.id) if d.has("id") else (mobs[int(d.m)].node as Avatar if mobs.has(int(d.m)) else null)
+	var w := int(d.w)
+	if a and (d.r as Array).size(): a.shoot(d.r[(d.r as Array).size() / 2][0])
+	if d.get("id", "") == Net.me: from = pos + Vector2(0, -6); _shake = maxf(_shake, 5.0 if w == 212 else 2.2)
+	for r: Array in d.r:
+		var dir := Vector2.from_angle(r[0])
+		var l := Line2D.new()
+		l.points = [from + dir * 24, from + dir * maxf(26, r[1])]
+		l.width = 2.2
+		l.default_color = Color("ffe9a0")
+		_fx.add_child(l)
+		create_tween().tween_property(l, "modulate:a", 0.0, 0.1).finished.connect(l.queue_free)
+	if (d.r as Array).size():
+		var f := Sprite2D.new()
+		f.texture = Db.part("flash")
+		f.scale = Vector2(0.5, 0.5) * (1.7 if w == 212 else 1.0)
+		f.rotation = d.r[(d.r as Array).size() / 2][0]
+		f.position = from + Vector2.from_angle(f.rotation) * 30
+		_fx.add_child(f)
+		get_tree().create_timer(0.05).timeout.connect(f.queue_free)
+	Sfx.play({212: "shotgun", 214: "silenced", 207: "smg", 213: "smg"}.get(w, "shot"), _near(d.x, d.y) * 0.8)
+
+func _thrown(d: Dictionary) -> void:
+	var s := Sprite2D.new()
+	s.texture = Db.icon(int(d.i))
+	s.scale = Vector2(0.42, 0.42)
+	s.position = Vector2(d.x, d.y)
+	_fx.add_child(s)
+	var t := maxf(0.05, float(d.d) / 850.0)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(s, "position", s.position + Vector2.from_angle(d.a) * float(d.d), t)
+	tw.tween_property(s, "rotation", t * 30.0, t)
+	tw.finished.connect(s.queue_free)
+	Sfx.play("whoosh", _near(d.x, d.y))
+
+func _kill(d: Dictionary) -> void:
+	var id := int(d.m)
+	var p := Vector2(d.x, d.y)
+	var hard: bool = d.how in ["execute", "melee", "throw", "car"]
+	var dir := -0.3 if d.f < 0 else PI + 0.3
+	if d.f < 0 and d.has("by") and d.by == Net.me: dir = -0.3 if pos.x < p.x else PI + 0.3
+	gore.splash(p + Vector2(0, -4), dir, 2.0 if hard else 1.3)
+	if mobs.has(id):
+		gore.body(mobs[id].node, mobs[id].node.position, 1 if cos(dir) < 0 else -1)
+		mobs.erase(id)
+	Sfx.play("slash" if d.how in ["melee", "execute"] else "splat", _near(p.x, p.y))
+	if d.how in ["melee", "execute", "fist"]: Sfx.play("splat", _near(p.x, p.y) * 0.7)
+	if d.get("by", "") == Net.me and d.n > 0:
+		_shake = maxf(_shake, 7.0 if hard else 4.0)
+		cam.zoom *= 1.05
+		_roll = 0.03 * signf(cos(dir))
+		hud.combo(int(d.c), int(d.n), d.how)
+		float_text(p + Vector2(0, -34), "%d%s" % [int(d.n), {"execute": " EXECUTED", "throw": " THROWN", "car": " ROAD KILL"}.get(d.how, "")], Color("ff3f93") if hard else UiKit.LEMON, 24)
+
+## Paints the owner's name above every front that has one.
+func _fronts(f: Dictionary) -> void:
+	for c in _tags.get_children(): c.queue_free()
+	for i in world.fg.size():
+		var u: String = Db.item(world.fg[i]).get("use", "") if world.fg[i] >= 110 and world.fg[i] < 130 else ""
+		if u == "" or not f.has(u): continue
+		var l := UiKit.label(f[u][0], 22, Color(f[u][1]), UiKit.head)
+		l.add_theme_constant_override("outline_size", 8)
+		l.add_theme_color_override("font_outline_color", UiKit.INK)
+		l.scale = Vector2(0.5, 0.5)
+		_tags.add_child(l)
+		l.position = Vector2(i % world.w * 32 + 16, i / world.w * 32 - 74) - l.get_minimum_size() * 0.25
 
 func _near(x: float, y: float) -> float:
 	return clampf(1.0 - pos.distance_to(Vector2(x, y)) / 700.0, 0.0, 1.0)
@@ -303,11 +424,15 @@ func _process(dt: float) -> void:
 	tgt.x = lim.x / 2 if half.x * 2 > lim.x else clampf(tgt.x, half.x, lim.x - half.x)
 	tgt.y = minf(tgt.y, lim.y - half.y)
 	cam.position = cam.position.lerp(tgt, minf(1, dt * 10))
+	_roll = move_toward(_roll, 0.0, dt * 0.25)
+	cam.ignore_rotation = false
+	cam.rotation = _roll + (sin(Time.get_ticks_msec() * 0.0007) * 0.012 if back.pulse else 0.0)
 	cam.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
 	back.cam = cam.position
 	_rain.position = cam.position - Vector2(0, half.y + 10)
 	var dk := 0.75 if back.indoor else back.dark
-	tint.color = Color.WHITE.lerp(Color(0.6, 0.54, 0.86), dk * 0.85)
+	tint.color = Color.WHITE.lerp(Color(0.62, 0.5, 0.9), dk * 0.85) if not back.pulse else Color.WHITE.lerp(Color.from_hsv(fposmod(Time.get_ticks_msec() * 0.00005, 1.0), 0.45, 1.0), 0.28)
+	_find_near(dt)
 	world.night(dk)
 	queue_redraw()
 
@@ -332,14 +457,16 @@ func _control(dt: float) -> void:
 	if _key(KEY_D) or _key(KEY_RIGHT) or touch.r: dir += 1
 	var up: bool = _key(KEY_W) or _key(KEY_UP) or touch.j
 	var down := _key(KEY_S) or _key(KEY_DOWN)
-	if hud.blocking(): dir = 0; up = false
+	if hud.blocking() or hud.running(): dir = 0; up = false
 	var wear: Dictionary = self_.get("wear", {})
 	var feet := Db.item(int(wear.get("feet", 0)))
-	var sp := 160.0 * maxf(float(Db.item(me.ride).get("speed", 1.0)), float(feet.get("speed", 1.0)))
+	var sp := 160.0 * maxf(maxf(float(Db.item(me.ride).get("speed", 1.0)), float(feet.get("speed", 1.0))), 1.2 if int(wear.get("mask", 0)) == 291 else 1.0)
 	var wet := world.tile(floori(pos.x / 32), floori(pos.y / 32)) == 13
 	if wet: sp *= 0.6
 	vel.x = move_toward(vel.x, dir * sp, dt * 1400)
 	if dir: me.facing = dir
+	if Db.kind(sel) == "gun" and not DisplayServer.is_touchscreen_available() and not hud.blocking():
+		me.aim = _angle(); me.aim_t = 0.2; me.facing = -1 if cos(me.aim) < 0 else 1
 	_coyote = 0.09 if ground else _coyote - dt
 	if up and (_coyote > 0 or wet):
 		vel.y = -430.0 * float(feet.get("jump", 1.0)) if not wet else maxf(vel.y - 1500 * dt, -190)
@@ -375,9 +502,56 @@ func _control(dt: float) -> void:
 		_last_sent = pos
 		Net.send(Net.MOVE, {"x": snappedf(pos.x, 0.01), "y": snappedf(pos.y, 0.01), "f": me.facing, "a": "" if ground else "jump"})
 	_punch -= dt
-	if not hud.blocking():
+	if not hud.blocking() and not hud.running():
 		if _key(KEY_SPACE) or touch.p: _punch_facing(down)
-		elif _held_break: _punch_at(_mouse_tile())
+		elif _held_break and Db.kind(sel) == "gun" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _shoot(_angle())
+		elif _held_break: _swing_at(_mouse_tile())
+		elif dir and vel.x == 0.0:
+			# leaning on a cheap door is enough to kick it in
+			var door := Vector2i(floori((pos.x + dir * 20) / 32), floori((pos.y + 8) / 32))
+			if world.tile(door.x, door.y) == 106: _punch_at(door)
+		if touch.q: touch.q = false; throw_held()
+
+func _angle() -> float:
+	return (get_global_mouse_position() - pos - Vector2(0, -6)).angle()
+
+## Without a mouse, fire at the closest enemy in front, or straight ahead.
+func _auto_aim() -> float:
+	var best := 420.0
+	var a := 0.0 if me.facing > 0 else PI
+	for k: int in mobs:
+		if mobs[k].t == "muscle": continue
+		var d: Vector2 = mobs[k].node.position - pos
+		if d.length() < best and (d.x * me.facing > 0 or d.length() < 60) and absf(d.y) < 130: best = d.length(); a = (d + Vector2(0, 6)).angle()
+	return a
+
+func throw_held() -> void:
+	if Db.kind(sel) in ["tool", "gun"]: Net.act("fling", {"a": _auto_aim() if DisplayServer.is_touchscreen_available() else _angle()}); me.swing()
+
+func _find_near(dt: float) -> void:
+	_near_t -= dt
+	if _near_t > 0: return
+	_near_t = 0.15
+	var best := 64.0
+	_near_at = Vector2i(-1, -1)
+	var c := Vector2i(floori(pos.x / 32), floori(pos.y / 32))
+	for y in range(c.y - 1, c.y + 2):
+		for x in range(c.x - 2, c.x + 3):
+			var it := Db.item(world.tile(x, y))
+			if not (it.has("use") or it.has("chill")) or it.get("use", "") == "deed": continue
+			var d := Vector2(x * 32 + 16, y * 32 + 16).distance_to(pos)
+			if d < best: best = d; _near_at = Vector2i(x, y)
+	hud.prompt("" if _near_at.x < 0 or hud.blocking() else Db.nm(world.tile(_near_at.x, _near_at.y)))
+
+func near_use() -> String:
+	return Db.item(world.tile(_near_at.x, _near_at.y)).get("use", "") if _near_at.x >= 0 else ""
+
+func use_near() -> void:
+	if _near_at.x >= 0: _open(_near_at)
+
+func _open(o: Vector2i) -> void:
+	if world.tile(o.x, o.y) == 100: hud.open_map()
+	else: Net.act("open", {"x": o.x, "y": o.y})
 
 func _mouse_tile() -> Vector2i:
 	var m := get_global_mouse_position()
@@ -386,7 +560,7 @@ func _mouse_tile() -> Vector2i:
 func _punch_facing(down: bool) -> void:
 	var c := Vector2i(floori(pos.x / 32), floori(pos.y / 32))
 	if Db.kind(sel) == "gun":
-		_shoot()
+		_shoot(_auto_aim() if DisplayServer.is_touchscreen_available() else (_angle() if _key(KEY_SPACE) else _auto_aim()))
 		return
 	var tries: Array[Vector2i] = [c + Vector2i(0, 1)] if down else [c + Vector2i(me.facing, 0), c + Vector2i(me.facing, -1), c + Vector2i(me.facing, 1), c]
 	for t in tries:
@@ -394,15 +568,22 @@ func _punch_facing(down: bool) -> void:
 		if id and int(Db.item(id).get("hard", 0)) > 0: _punch_at(t); return
 	_punch_at(c + Vector2i(me.facing, 0))
 
-func _shoot() -> void:
+func _shoot(a: float) -> void:
 	if _punch > 0: return
 	_punch = float(Db.item(sel).get("rate", 450)) / 1000.0 + 0.02
-	Net.act("shoot")
+	Net.act("shoot", {"a": snappedf(a, 0.001)})
+
+## A swing at something out of reach still hits whatever is right in front.
+func _swing_at(t: Vector2i) -> void:
+	if Vector2(t.x * 32 + 16, t.y * 32 + 16).distance_to(pos) < 120: _punch_at(t); return
+	me.facing = 1 if get_global_mouse_position().x > pos.x else -1
+	_punch_facing(false)
 
 func _punch_at(t: Vector2i) -> void:
 	if _punch > 0: return
 	_punch = 0.2
 	me.swing()
+	Sfx.play("whoosh", 0.25)
 	Net.send(Net.PUNCH, {"x": t.x, "y": t.y})
 
 func select(id: int) -> void:
@@ -429,23 +610,29 @@ func set_zoom(k: float) -> void:
 
 func _click() -> void:
 	if hud.blocking(): hud.close(); return
+	if hud.running(): return
 	var m := get_global_mouse_position()
 	var t := _mouse_tile()
 	me.facing = 1 if m.x > pos.x else -1
 	var k := Db.kind(sel)
 	if hud.break_mode: _held_break = true; return
-	if k == "gun": _shoot(); return
 	for q: int in mobs:
-		if (mobs[q].node as Node2D).position.distance_to(m) < 30: _held_break = true; return
+		if (mobs[q].node as Node2D).position.distance_to(m) < 30 and mobs[q].t != "muscle" and k != "gun": _held_break = true; return
 	for id: String in others:
-		if Rect2((others[id].node as Node2D).position - Vector2(16, 46), Vector2(32, 70)).has_point(m): hud.player_menu(id, others[id].node.label); return
+		if k != "gun" and Rect2((others[id].node as Node2D).position - Vector2(16, 46), Vector2(32, 70)).has_point(m): hud.player_menu(id, others[id].node.label); return
 	var o := world.object_at(m)
+	if k == "gun":
+		var foe := false
+		for q: int in mobs: foe = foe or (mobs[q].t != "muscle" and mobs[q].node.position.distance_to(pos) < 420)
+		if foe or o.x < 0 or Vector2(o.x * 32 + 16, o.y * 32 + 16).distance_to(pos) > 150:
+			_held_break = true
+			if DisplayServer.is_touchscreen_available(): _shoot(_angle()); _held_break = false
+			return
 	# Tall objects should not get in the way of building in the empty tiles behind them.
 	var building: bool = world.builder() and world.tile(t.x, t.y) == 0 and k in ["block", "bg", "platform", "deco", "door", "seed"]
 	if o.x >= 0 and not building:
 		if Vector2(o.x * 32 + 16, o.y * 32 + 16).distance_to(pos) > 150: hud.toast("Too far away. Walk closer.", false); return
-		if int(Db.item(world.tile(o.x, o.y)).id) == 100: hud.open_map()
-		else: Net.act("open", {"x": o.x, "y": o.y})
+		_open(o)
 		return
 	if Db.kind(world.tile(t.x, t.y)) == "crop" and k != "seed": Net.send(Net.PUNCH, {"x": t.x, "y": t.y}); me.swing(); return
 	if sel == 0 or k == "tool" and sel != 200: _held_break = true; return
@@ -457,12 +644,16 @@ func _click() -> void:
 func _draw() -> void:
 	if not ready_ or hud.blocking() or DisplayServer.is_touchscreen_available(): return
 	var t := _mouse_tile()
+	if not _fx.draw.is_connected(_draw_cursor): _fx.draw.connect(_draw_cursor)
 	if Vector2(t.x * 32 + 16, t.y * 32 + 16).distance_to(pos) < 150:
-		z_index = 0
-		_fx.draw.connect(_draw_cursor) if not _fx.draw.is_connected(_draw_cursor) else null
 		_cursor = t
 	else: _cursor = Vector2i(-1, -1)
 	_fx.queue_redraw()
 
 func _draw_cursor() -> void:
-	if _cursor.x >= 0 and not hud.blocking(): _fx.draw_rect(Rect2(_cursor.x * 32 + 1, _cursor.y * 32 + 1, 30, 30), Color(1, 1, 1, 0.55), false, 1.5)
+	if hud.blocking(): return
+	if Db.kind(sel) == "gun":
+		var m := _fx.get_global_mouse_position()
+		for q: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: _fx.draw_line(m + q * 4, m + q * 10, UiKit.PINK, 2)
+		return
+	if _cursor.x >= 0: _fx.draw_rect(Rect2(_cursor.x * 32 + 1, _cursor.y * 32 + 1, 30, 30), Color(1, 1, 1, 0.55), false, 1.5)

@@ -1,7 +1,7 @@
 # Architecture
 
 SNOWBIRD '84 is a persistent multiplayer 2D sandbox set in 1980s Miami: tile worlds in the
-tradition of Growtopia, with the economy-and-society depth of İktisab 1858. All names, art,
+tradition of Growtopia, gunfights in the spirit of Hotline Miami, and rackets to run. All names, art,
 sound and text are original.
 
 ```
@@ -26,7 +26,7 @@ sound and text are original.
 | `tools/` | Generators for art and sound, build and dev scripts. |
 | `tests/` | Server tests with real sockets, and browser tests with two real clients. |
 | `deploy/` | Docker image, Caddy config, start script. |
-| `docs/` | This file, roadmap, risks, dependencies, content parity. |
+| `docs/` | This file, roadmap, risks, dependencies, content. |
 
 ## Rules that must stay true
 
@@ -40,6 +40,16 @@ sound and text are original.
    transaction every 5 seconds, on leave and on shutdown. A crash can lose seconds, never duplicate items.
 5. **Movement is predicted locally and checked on the server** for speed and solid tiles; a
    failed check sends the player back to the last good position.
+
+## Combat and crime
+
+- `combat.ts`: aimed shots, swings, knockdowns, executions, throws. The client sends an aim angle; the server traces
+  the shot against walls, enemies and players, and checks cooldown and range.
+- `mobs.ts`: enemies. They sleep, at almost no cost, until a player is near. Walls block their sight.
+- `fronts.ts`, `crew.ts`: city businesses and crews are shared storage objects written with version checks.
+- `run.ts`: Night Run. The server deals the traffic, records lane changes as they arrive, and decides crashes and pay itself.
+- Values read from Nakama storage are views on Go memory, where nested changes are lost. `plain()` in `store.ts`
+  copies them first; use it for anything read from storage that will be changed.
 
 ## Messages
 

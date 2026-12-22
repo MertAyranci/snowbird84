@@ -12,7 +12,7 @@ var _track := ""
 func _ready() -> void:
 	add_child(_music)
 	add_child(_amb)
-	for k in 10:
+	for k in 16:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)

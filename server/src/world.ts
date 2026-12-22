@@ -3,18 +3,18 @@ import { TILE } from './protocol';
 
 export interface Meta { t?: string; pub?: boolean; names?: string[]; items?: Stack[]; c?: number; s?: number; at?: number; by?: string; amt?: number; }
 export interface Stack { i: number; n: number; x?: number; }
+export interface Front { own: string; name: string; color: string; at: number; stock: Stack[]; guards: number; grace: number; }
 export interface Drop { id: number; i: number; n: number; x: number; y: number; at: number; }
-export interface Deal { id: number; worker: string; name: string; share: number; until: number; }
 export interface World {
   name: string; title: string; w: number; h: number; fg: number[]; bg: number[]; meta: { [i: string]: Meta };
-  zone: boolean; indoor?: boolean; spawn: [number, number]; owner?: string; ownerName?: string; access: string[]; deals: Deal[]; vault: Stack[];
+  zone: boolean; indoor?: boolean; spawn: [number, number]; owner?: string; ownerName?: string; access: string[]; fronts: { [use: string]: Front }; foes?: [string, number, number][];
   regrow: number[][]; drops: Drop[]; seq: number;
 }
 export const at = (w: World, x: number, y: number) => (x < 0 || x >= w.w || y >= w.h) ? 1 : y < 0 ? 0 : w.fg[y * w.w + x];
 export const solid = (id: number) => { const k = item(id); return !!k && k.kind === 'block'; };
 
 function blank(name: string, title: string, w: number, h: number, zone: boolean): World {
-  return { name, title, w, h, fg: new Array(w * h).fill(0), bg: new Array(w * h).fill(0), meta: {}, zone, spawn: [5, 5], access: [], deals: [], vault: [], regrow: [], drops: [], seq: 1 };
+  return { name, title, w, h, fg: new Array(w * h).fill(0), bg: new Array(w * h).fill(0), meta: {}, zone, spawn: [5, 5], access: [], fronts: {}, regrow: [], drops: [], seq: 1 };
 }
 class Pen {
   constructor(public w: World, public g: number) {}
@@ -82,27 +82,28 @@ export function generate(name: string): World {
       return w;
     },
     DOWNTOWN() {
-      const w = blank(name, z.name, 130, 48, true), p = new Pen(w, 36);
+      const w = blank(name, z.name, 146, 48, true), p = new Pen(w, 36);
       p.ground(37, 27, 60);
-      p.building(6, 22, 4, { block: 24, wall: 60, trim: 28, window: 54 }); p.put(12, 112); p.sign(9, 'DADE COUNTY COURTHOUSE: bounties, handshake deals and petitions.'); p.put(18, 70); p.put(22, 82); p.put(12, 83, 7);
+      p.building(6, 22, 4, { block: 24, wall: 60, trim: 28, window: 54 }); p.put(12, 112); p.sign(9, 'VICE SQUAD. The captain is always in, and always for sale.'); p.put(18, 70); p.put(22, 82); p.put(12, 83, 7);
       p.building(33, 18, 5, { block: 28, wall: 63, trim: 32, floor: 35 }); p.put(39, 111); p.put(36, 70); p.put(45, 70); p.put(42, 82, 7); p.put(43, 85, 13);
-      p.gate(58); p.sign(60, 'DOWNTOWN MIAMI. Courthouse and bank west, hardware and motors east.'); p.put(55, 87); p.put(62, 87); p.put(64, 120);
+      p.gate(58); p.sign(60, 'DOWNTOWN MIAMI. Vice Squad and bank west, hardware and motors east.'); p.put(55, 87); p.put(62, 87); p.put(64, 120);
       p.building(68, 18, 3, { block: 29, wall: 59, trim: 28 }); p.put(73, 115); p.put(77, 74); p.put(80, 86); p.put(74, 104, 7);
       p.building(91, 22, 2, { block: 25, wall: 57, trim: 31, floor: 33 }); p.put(97, 122); p.put(102, 72); p.put(106, 77); p.put(108, 77);
       p.building(117, 10, 2, { block: 21, wall: 51, trim: 32 }); p.put(121, 126); p.put(123, 74);
+      p.building(130, 14, 1, { block: 27, wall: 61, trim: 32, floor: 37 }); p.put(135, 128); p.put(139, 87); p.sign(128, 'NIGHT GARAGE. Fast cars, full trunks, no plates.');
       for (const x of [3, 31, 53, 66, 88, 115]) p.palm(x, 5);
       return w;
     },
     LITTLEHAVANA() {
       const w = blank(name, z.name, 140, 44, true), p = new Pen(w, 30);
       p.ground(37, 2, 64);
-      p.gate(56); p.sign(58, 'LITTLE HAVANA. Cafe and market here, community farm on both ends.'); p.put(53, 87); p.put(66, 87);
-      p.building(36, 14, 2, { block: 22, wall: 52, trim: 42 }); p.put(40, 125); p.put(43, 104); p.put(46, 81); p.put(39, 81, 7); p.put(42, 81, 7);
-      p.building(70, 16, 2, { block: 20, wall: 55, trim: 42 }); p.put(74, 110); p.put(78, 104); p.put(82, 86); p.put(75, 121, 7); p.put(78, 88, 7);
-      for (const x of [51, 61, 63, 88]) p.put(x, 81);
-      p.rect(0, 30, 33, 1, 4); p.rect(92, 30, 48, 1, 4); p.rect(4, 30, 27, 1, 2); p.rect(96, 30, 40, 1, 2);
-      p.sign(3, 'COMMUNITY FARM: till with a hoe, plant, harvest. Your crops are yours for ten minutes once ripe.'); p.sign(94, 'COMMUNITY FARM: till with a hoe, plant, harvest.');
-      for (const x of [34, 52, 68, 90, 138]) p.palm(x, 4);
+      p.gate(56); p.sign(58, 'LITTLE HAVANA. Cafe and market here, pawn shop west. The east end belongs to the Salazar family.'); p.put(53, 87); p.put(66, 87); p.put(60, 86);
+      p.building(8, 20, 2, { block: 23, wall: 59, trim: 31 }); p.put(13, 119); p.put(19, 121); p.put(24, 88); p.put(13, 82, 7); p.put(16, 83, 7); p.put(22, 84, 7);
+      p.building(36, 14, 2, { block: 22, wall: 52, trim: 42 }); p.put(40, 125); p.put(43, 88); p.put(46, 81); p.put(39, 81, 7); p.put(42, 81, 7);
+      p.building(70, 16, 2, { block: 20, wall: 55, trim: 42 }); p.put(74, 110); p.put(78, 120); p.put(82, 86); p.put(75, 121, 7); p.put(78, 88, 7);
+      p.building(98, 16, 2, { block: 29, wall: 60, trim: 27, window: 61 }); p.put(103, 95); p.put(108, 76); p.put(104, 82, 7); p.put(107, 94, 7); p.building(120, 16, 3, { block: 27, wall: 59, trim: 31 }); p.put(126, 82); p.put(131, 93, 7); p.put(127, 94, 13);
+      p.sign(94, 'SALAZAR. Turn around.'); p.put(96, 87); p.put(117, 95); p.put(118, 87); for (const x of [51, 63, 88]) p.put(x, 81);
+      for (const x of [4, 33, 68, 90, 138]) p.palm(x, 4);
       p.put(64, 90, 3);
       return w;
     },
@@ -120,18 +121,18 @@ export function generate(name: string): World {
     CLUB() {
       const w = blank(name, z.name, 80, 40, true), p = new Pen(w, 30); w.indoor = true;
       p.ground(34, 27, 60); p.brect(0, 0, 80, 30, 57); p.rect(0, 0, 80, 3, 27); p.rect(0, 0, 2, 30, 27); p.rect(78, 0, 2, 30, 27);
-      p.gate(8); p.sign(10, 'CLUB BABYLON. No sneakers. No questions.');
+      p.gate(8); p.sign(10, 'CLUB BABYLON. Masks left, muscle right, no questions.');
       p.rect(26, 30, 28, 1, 79); for (const x of [30, 36, 40, 44, 50]) p.f(x, 14, 78);
       p.put(24, 76); p.put(55, 76); p.rect(14, 24, 10, 1, 41); p.rect(56, 24, 18, 1, 41); p.rect(24, 27, 2, 1, 41); p.rect(54, 27, 2, 1, 41);
       for (const x of [15, 18, 21]) p.f(x, 23, 82); for (const x of [58, 62, 66]) p.f(x, 23, 82); p.f(60, 23, 83); p.f(64, 23, 93); p.f(70, 23, 92);
-      p.put(62, 125); p.put(66, 75); p.put(70, 121); p.put(74, 121); p.put(16, 77); p.put(18, 77); p.put(20, 88); p.put(58, 72); p.put(12, 73); p.put(76, 86);
+      p.put(62, 125); p.put(66, 75); p.put(70, 121); p.put(74, 127); p.put(17, 124); p.put(20, 88); p.put(58, 72); p.put(12, 73); p.put(76, 86);
       p.brect(26, 17, 28, 4, 63); p.brect(34, 18, 12, 2, 58);
       return w;
     },
     EVERGLADES() {
       const w = blank(name, z.name, 180, 46, true), p = new Pen(w, 30);
       p.ground(4, 7, 64);
-      p.gate(20); p.sign(22, 'THE EVERGLADES. Timber, gators and wild boar. Outfitters west. Bounties are paid at the courthouse.');
+      p.gate(20); p.sign(22, 'THE EVERGLADES. Timber, gators and wild boar. Outfitters west. Planes drop more than mail out here.');
       p.building(4, 13, 1, { block: 30, wall: 55 }); p.put(8, 123); p.put(12, 91); p.put(25, 91);
       for (const [x, l] of [[48, 9], [84, 12], [122, 8], [150, 14]]) { p.rect(x, 30, l, 2, 13); p.rect(x - 1, 30, 1, 1, 7); }
       let x = 30;
@@ -155,7 +156,34 @@ export function generate(name: string): World {
       return w;
     },
   };
-  return make[name]();
+  return z.hit ? hideout(name) : make[name]();
+}
+// Enemy hideouts. Rooms with cheap doors, stairs at alternating ends, and guards that get tougher on every floor.
+const PLANS: { [n: string]: { w: number; floors: number; blocks: number[]; walls: number[]; deco: number[]; foes: string[]; per: number; sign: string } } = {
+  MOTEL: { w: 58, floors: 2, blocks: [20, 40], walls: [50, 51], deco: [82, 84, 70, 85, 90], foes: ['thug', 'thug', 'gunman'], per: 1, sign: 'CORAL MOTEL. No vacancy.' },
+  WAREHOUSE: { w: 76, floors: 2, blocks: [27, 29], walls: [60, 59], deco: [94, 76, 95, 87, 94], foes: ['thug', 'gunman', 'dog', 'heavy'], per: 1, sign: 'WAREHOUSE 9. Authorized crew only.' },
+  YACHT: { w: 72, floors: 3, blocks: [24, 28], walls: [63, 54], deco: [82, 83, 75, 93, 92], foes: ['gunman', 'thug', 'gunman', 'heavy'], per: 2, sign: 'REINA DEL MAR. Shoes off.' },
+  MANSION: { w: 84, floors: 4, blocks: [35, 34], walls: [56, 58, 57], deco: [92, 93, 82, 78, 94, 73], foes: ['gunman', 'heavy', 'dog', 'gunman', 'thug'], per: 1, sign: 'CASA SALAZAR. You are being watched.' },
+};
+export function hideout(name: string): World {
+  const o = PLANS[name], z = E.zones[name], h = o.floors * 6 + 9, w = blank(name, z.name, o.w, h, true), p = new Pen(w, h - 4), g = h - 4; w.indoor = true; w.foes = [];
+  const [b1, b2] = o.blocks[1] === 40 ? [o.blocks[0], o.blocks[0]] : o.blocks, R = (k: string) => noise(name + k);
+  p.rect(0, 0, o.w, h, b1); p.rect(0, g, o.w, 4, b2); p.rect(0, h - 1, o.w, 1, 1);
+  for (let f = 0; f < o.floors; f++) {
+    const base = g - f * 6, wall = o.walls[f % o.walls.length], right = f % 2 === 0, last = f === o.floors - 1; p.rect(2, base - 5, o.w - 4, 5, 0); p.brect(2, base - 5, o.w - 4, 5, wall);
+    const stair = right ? o.w - 7 : 4; if (!last) { p.rect(stair, base - 6, 3, 1, 40); p.f(stair + 1, base - 2, 40); p.f(stair + 1, base - 4, 40); }
+    const cuts: number[] = []; let x = 10 + Math.floor(R('c' + f) * 4); while (x < o.w - 12) { cuts.push(x); x += 10 + Math.floor(R('w' + f + x) * 5); }
+    for (const c of cuts) { p.rect(c, base - 5, 1, 3, b2); p.f(c, base - 1, 106); p.f(c, base - 2, 106); }
+    const edges = [2, ...cuts, o.w - 2];
+    for (let r = 0; r < edges.length - 1; r++) {
+      const a = edges[r] + 1, n = edges[r + 1] - a, door = f === 0 && r === 0; for (let k = a + 2; k < a + n - 1; k += 5) p.b(k, base - 4, o.walls[0] === 60 ? 61 : 53);
+      const dx = a + 2 + Math.floor(R('d' + f + r) * Math.max(1, n - 5)); if (at(w, dx, base - 1) === 0 && !door) p.f(dx, base - 1, o.deco[Math.floor(R('e' + f + r) * o.deco.length)]);
+      if (door) continue; const boss = name === 'MANSION' && last && r === (right ? edges.length - 2 : 0);
+      if (boss) w.foes.push(['boss', a + Math.floor(n / 2), base - 1]);
+      const many = o.per + (R('n' + f + r) < 0.35 ? 1 : 0); for (let k = 0; k < many; k++) w.foes.push([o.foes[Math.floor(R('f' + f + r + k) * o.foes.length)], a + 2 + Math.floor(R('x' + f + r + k) * Math.max(1, n - 4)), base - 1]);
+    }
+  }
+  p.f(4, g - 1, 100); w.spawn = [4, g - 1]; p.f(6, g - 1, 103); w.meta[(g - 1) * w.w + 6] = { t: o.sign }; return w;
 }
 function lot(name: string): World {
   const w = blank(name, name, 100, 54, false), p = new Pen(w, 26);

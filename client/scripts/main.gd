@@ -11,15 +11,18 @@ var _name := UiKit.edit("Street name", 300, 16)
 var _pass := UiKit.edit("Password, 8 letters or more", 300, 64)
 var _btns: Array[Button] = []
 var _retry := 0
+var _tape := Vhs.new()
 
 func _ready() -> void:
-	_back.fixed = 0.8
+	_back.fixed = 0.79
 	add_child(_back)
 	_ui.layer = 20
 	_root.theme = UiKit.theme()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui.add_child(_root)
 	add_child(_ui)
+	_tape.layer = 15 # above the sky, below the form; the game brings its own
+	add_child(_tape)
 	_title()
 	Net.lost.connect(_lost)
 	if await Net.resume(): _play()
@@ -37,7 +40,7 @@ func _title() -> void:
 	var a := UiKit.label("SNOWBIRD '84", 92, Color("ff8fc4"), UiKit.neon)
 	a.add_theme_color_override("font_shadow_color", Color("ff2f8f", 0.55))
 	a.add_theme_constant_override("shadow_outline_size", 16)
-	var b := UiKit.label("Miami belongs to whoever shows up", 40, Color("8ff4ff"), UiKit.script_font)
+	var b := UiKit.label("The cocaine war is open for business", 40, Color("8ff4ff"), UiKit.script_font)
 	b.add_theme_constant_override("outline_size", 8)
 	b.add_theme_color_override("font_outline_color", Color("2a1758"))
 	for l: Label in [a, b]:
@@ -61,7 +64,7 @@ func _title() -> void:
 	p.visible = false
 	_form = p
 	v.add_child(p)
-	_msg.text = "New in town? Choose a name and a password, then press the blue button."
+	_msg.text = "New in town? Choose a name and a password, then press I'm new here."
 	_msg.add_theme_color_override("font_color", Color("cfe9ef"))
 	_root.add_child(v)
 
@@ -77,6 +80,8 @@ func _sign_in(create: bool) -> void:
 	if e != "": _msg.text = e; return
 	Net.remember("name", n)
 	_pass.clear()
+	_pass.release_focus()
+	_name.release_focus()
 	_play()
 
 func _play() -> void:
@@ -87,6 +92,7 @@ func _play() -> void:
 		add_child(game)
 	_root.visible = false
 	_back.visible = false
+	_tape.off = true
 	if not await Net.enter_world(): _lost()
 	else: _retry = 0
 

@@ -25,9 +25,10 @@ atlas.save(OUT + '/items.png')
 im, r1 = sheet([(i, c.out()) for i, c in OB.items()], 1024); im.save(OUT + '/objects.png')
 im, r2 = sheet([(n, c.out()) for n, c in PARTS.items()], 1024); im.save(OUT + '/parts.png')
 json.dump({'objects': r1, 'parts': r2}, open(OUT + '/rects.json', 'w'))
-im = Image.new('RGBA', (4 * S, 5 * S))
+im = Image.new('RGBA', (4 * S, 6 * S))
+for k in range(5):  # one row per plant, saplings in row 4
+    for st in range(4): im.paste(crop(k, st).out(), (st * S, (5 if k == 4 else k) * S))
 for k in range(4):
-    for st in range(4): im.paste(crop(k, st).out(), (st * S, k * S))
     im.paste(sapling(k).out(), (k * S, 4 * S))
 im.save(OUT + '/crops.png')
 edge = Image.new('RGBA', (16 * S, S)); d = ImageDraw.Draw(edge); ink = (38, 22, 56, 150)

@@ -28,10 +28,13 @@ export function rpcEnterWorld(ctx: nkruntime.Context, l: nkruntime.Logger, nk: n
 export function rpcCity(ctx: nkruntime.Context, l: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
   const pop: { [k: string]: number } = {}; let online = 0;
   for (const m of nk.matchList(100, true, null, 0, 100, '*')) { try { const b = JSON.parse(m.label || '{}'); pop[b.world] = (pop[b.world] || 0) + (b.n || 0); online += b.n || 0; } catch (_) { /* skip */ } }
-  let rich: any[] = []; try { rich = (nk.leaderboardRecordsList('networth', [], 10).records || []).map(r => ({ name: r.username, v: Number(r.score) })); } catch (_) { /* none yet */ }
-  return JSON.stringify({ pop, online, rich, zones: Object.keys(E.zones) });
+  const top = (id: string) => { try { return (nk.leaderboardRecordsList(id, [], 10).records || []).map(r => ({ name: r.username, v: Number(r.score) })); } catch (_) { return []; } };
+  const turf: any = {}; for (const r of nk.storageRead(Object.keys(E.zones).map(z => ({ collection: 'turf', key: z, userId: SYS })))) turf[r.key] = (r.value as any).by;
+  const hits: any = {}; for (const h in E.hits) hits[h] = top('hit_' + h).slice(0, 3);
+  return JSON.stringify({ pop, online, rich: top('networth'), wanted: top('respect'), run: top('run').slice(0, 5), hits, turf, zones: Object.keys(E.zones) });
 }
 export function setup(ctx: nkruntime.Context, l: nkruntime.Logger, nk: nkruntime.Nakama) {
   nk.leaderboardCreate('networth', true, 'descending' as any, 'set' as any);
+  for (const b of ['respect', 'run'].concat(Object.keys(E.hits).map(h => 'hit_' + h))) nk.leaderboardCreate(b, true, 'descending' as any, (b === 'respect' ? 'set' : 'best') as any);
   l.info('Snowbird module ready');
 }

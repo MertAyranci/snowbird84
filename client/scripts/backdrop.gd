@@ -7,6 +7,7 @@ var indoor := false
 var env := {"cloud": 0.3, "rain": 0.0}
 var cam := Vector2.ZERO
 var dark := 0.0
+var pulse := false # hideouts cycle through colours
 var fixed := -1.0 # the title screen always shows dusk
 var _sky := ColorRect.new()
 var _mat := ShaderMaterial.new()
@@ -19,8 +20,8 @@ const SETS := {
 	"wild": [["clouds", 0.03, 0, 0.5], ["swamp", 0.1, 40, 1.0], ["palms_front", 0.24, 220, 1.0]],
 	"club": [["club", 0.3, 0, 1.0]]}
 const KEYS := [ # time of day, top, bottom, darkness
-	[0.0, "150f3a", "43256e", 1.0], [0.2, "1d1450", "6a3580", 0.95], [0.26, "6f6bc8", "ffb08f", 0.35], [0.33, "58b4e8", "c9f0ee", 0.0],
-	[0.66, "4fa8e4", "ffe6c4", 0.0], [0.76, "7a5cc0", "ffa07c", 0.2], [0.82, "5a2f8f", "ff6f91", 0.5], [0.89, "2a1758", "a83f8f", 0.85], [1.0, "150f3a", "43256e", 1.0]]
+	[0.0, "0d0730", "5a1f78", 1.0], [0.18, "160b42", "8a2f86", 0.95], [0.25, "5a4fc0", "ff8f9f", 0.4], [0.33, "3f9fe8", "ffd9c4", 0.0],
+	[0.6, "4a8fe4", "ffc0a0", 0.0], [0.7, "7a4cc8", "ff7f8f", 0.25], [0.78, "5a1f9f", "ff4f8f", 0.55], [0.87, "220d55", "c8308f", 0.88], [1.0, "0d0730", "5a1f78", 1.0]]
 
 func _ready() -> void:
 	layer = -10
@@ -96,4 +97,4 @@ func _process(dt: float) -> void:
 		n.position = Vector2(x, 0.0 if indoor else (vs.y - sz.y + l.y - cam.y * l.f * 0.55 if l.n != "clouds" else 10.0 - cam.y * 0.02))
 		n.size = Vector2(vs.x + sz.x * 2.0, sz.y if not indoor else vs.y)
 		n.modulate = Color(1, 1, 1, dark) if l.lit else (Color(1, 1, 1, l.a * 0.7).lerp(Color(bot, 0.35), dark) if l.n == "clouds" else tint)
-		if indoor: n.modulate = Color(0.75, 0.75, 0.9)
+		if indoor: n.modulate = Color.from_hsv(fposmod(Time.get_ticks_msec() * 0.00004, 1.0), 0.35, 0.85) if pulse else Color(0.75, 0.75, 0.9)

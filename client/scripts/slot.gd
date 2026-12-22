@@ -27,10 +27,10 @@ func _gui_input(e: InputEvent) -> void:
 func _draw() -> void:
 	var s := size.x
 	var r := Rect2(0, 0, s, s)
-	draw_style_box(UiKit.box(Color(0.12, 0.07, 0.2, 0.78) if dark else Color("ffffff"), 7, 3 if selected else 2, UiKit.LEMON if selected and dark else (UiKit.CORAL if selected else (Color(1, 1, 1, 0.16) if dark else Color("dcc6a8")))), r)
+	draw_style_box(UiKit.box(Color(0.12, 0.07, 0.2, 0.78) if dark else Color("231340"), 7, 3 if selected else 2, UiKit.LEMON if selected and dark else (UiKit.CORAL if selected else (Color(1, 1, 1, 0.16) if dark else Color("4a3370")))), r)
 	if key != "": draw_string(UiKit.font_b, Vector2(6, 15), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.55))
 	if id == -1:
-		draw_string(UiKit.font_b, Vector2(0, s * 0.62), "Fist", HORIZONTAL_ALIGNMENT_CENTER, s, 15, UiKit.CREAM)
+		draw_string(UiKit.font_b, Vector2(0, s * 0.62), "Fists", HORIZONTAL_ALIGNMENT_CENTER, s, 15, UiKit.CREAM)
 		return
 	if id == 0: return
 	var p := s * 0.14
@@ -42,4 +42,4 @@ func _draw() -> void:
 		var t := str(n)
 		draw_string_outline(UiKit.font_b, Vector2(0, s - 5), t, HORIZONTAL_ALIGNMENT_RIGHT, s - 5, 14, 5, UiKit.INK)
 		draw_string(UiKit.font_b, Vector2(0, s - 5), t, HORIZONTAL_ALIGNMENT_RIGHT, s - 5, 14, UiKit.CREAM)
-	if note != "": draw_string(UiKit.font_b, Vector2(0, s + 14), note, HORIZONTAL_ALIGNMENT_CENTER, s, 13, UiKit.TEAL)
+	if note != "": draw_string(UiKit.font_b, Vector2(0, s + 14), note, HORIZONTAL_ALIGNMENT_CENTER, s, 13, UiKit.CYAN)

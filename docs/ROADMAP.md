@@ -1,8 +1,7 @@
 # Roadmap
 
-1. **Foundation** (this version): accounts, persistent worlds, real-time players, build and break, inventory,
-   trading, land ownership, seven public zones, economy, smuggling.
-2. **Hardening**: load test with 40 bots per world, chat filter, moderator tools, backups, paid always-on hosting.
-3. **Social**: friends list, crews with shared lots, private messages, crew leaderboards.
-4. **Content**: fishing tournaments, boat races, business ownership, seasonal events, more splices.
-5. **Mobile**: tuned touch layout, then Android and iOS exports.
+1. **Foundation** (done): accounts, persistent worlds, real-time players, building, inventory, trading, land, economy.
+2. **Cocaine war** (this version): gunfights, hits, masks, fronts, crews, muscle, story, Night Run.
+3. **Hardening**: chat filter, moderator tools, backups, always-on hosting, tuning on real phones.
+4. **Next content**: more hits, crew wars over fronts, boat chases, weapon upgrades, player-built hit levels.
+5. **Mobile**: Android and iOS exports.

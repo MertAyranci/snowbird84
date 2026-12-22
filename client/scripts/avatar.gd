@@ -17,16 +17,25 @@ var emote := ""
 var emote_t := 0.0
 var _t := randf() * 9.0
 var _swing := 0.0
+var _kick := 0.0
 var _flash := 0.0
 var _blink := 3.0
+var _gun: AtlasTexture
 var _s := {}
 var _body := Node2D.new()
 var _bubble := ""
 var _bubble_t := 0.0
+var aim := NAN # world angle of the weapon, NAN when it hangs loose
+var aim_t := 0.0
+var floored := false
+var dead := false
+var alert := 0.0
+var tag := Color("fff4e3")
+const TWO_HANDS := [211, 212, 213, 209]
 
 func _ready() -> void:
 	add_child(_body)
-	for n: String in ["arm_b", "slv_b", "leg_b", "shoe_b", "leg_f", "shoe_f", "top", "neck", "vehicle", "head", "eyes", "face", "hair", "hat", "item", "arm_f", "slv_f"]:
+	for n: String in ["arm_b", "slv_b", "leg_b", "shoe_b", "leg_f", "shoe_f", "top", "neck", "vehicle", "head", "eyes", "face", "hair", "hat", "mask", "item", "arm_f", "slv_f"]:
 		var s := Sprite2D.new()
 		s.scale = Vector2(0.5, 0.5)
 		_body.add_child(s)
@@ -44,6 +53,7 @@ func set_public(d: Dictionary) -> void:
 	hold = int(d.get("hold", 0))
 	ride = int(d.get("ride", 0))
 	label = d.get("name", "")
+	tag = Color(d.crew.color) if d.get("crew") is Dictionary else Color("fff4e3")
 	refresh()
 
 func refresh() -> void:
@@ -67,11 +77,21 @@ func refresh() -> void:
 	_s.face.texture = Db.part("face_" + str(int(wear.get("face", 0))))
 	_s.neck.texture = Db.part("neck_" + str(int(wear.get("neck", 0))))
 	_s.vehicle.texture = Db.part("v_" + str(ride)) if ride else null
-	_s.item.texture = Db.icon(hold) if hold else null
+	var masked := int(wear.get("mask", 0)) if not wear.get("mask") is String else 1
+	_s.mask.texture = Db.part("mask_%d" % masked) if masked else null
+	for n: String in ["head", "eyes", "face", "hair", "hat"]: _s[n].visible = not masked
+	_gun = Db.part("gun_%d" % hold) if hold and Db.kind(hold) == "gun" else null
+	_s.item.texture = _gun if _gun else (Db.icon(hold) if hold else null)
 	queue_redraw()
 
 func swing() -> void:
 	_swing = 1.0
+
+func shoot(a: float) -> void:
+	aim = a
+	aim_t = 0.7
+	facing = -1 if cos(a) < 0.0 else 1
+	_kick = 1.0
 
 func hurt() -> void:
 	_flash = 1.0
@@ -86,7 +106,15 @@ func do_emote(e: String) -> void:
 	emote_t = 3.0 if e != "relax" and e != "dance" else 9999.0
 
 func _process(dt: float) -> void:
+	if dead: return
 	_t += dt
+	_kick = maxf(0.0, _kick - dt * 9.0)
+	if alert > 0.0:
+		alert -= dt
+		queue_redraw()
+	if aim_t > 0.0:
+		aim_t -= dt
+		if aim_t <= 0.0: aim = NAN
 	_swing = maxf(0.0, _swing - dt * 5.0)
 	_flash = maxf(0.0, _flash - dt * 4.0)
 	_blink -= dt
@@ -115,9 +143,16 @@ func _process(dt: float) -> void:
 	elif emote == "relax": tilt = -0.18
 	if hold and af > -1.0: af = af * 0.4 - 0.75
 	if _swing > 0.0: af = -2.2 + sin((1.0 - _swing) * PI) * 2.0
+	var la := NAN
+	if _gun and _swing <= 0.0:
+		la = atan2(sin(aim), cos(aim) * facing) if not is_nan(aim) else 0.35
+		af = la - PI / 2 - _kick * 0.35
+		if hold in TWO_HANDS: ab = af + 0.25
+	elif hold in TWO_HANDS and _swing > 0.0: ab = af
 	var oy := 0.0
 	if ride: lb = -1.1; lf = -1.3; af = -1.15; ab = -1.0; bob = sin(_t * 18.0) * 0.4 * run; oy = -9.0; tilt = 0.0
-	_body.rotation = tilt * facing
+	_body.rotation = tilt * facing if not floored else -PI / 2 * facing
+	_body.position.y = 12.0 if floored else 0.0
 	var y := bob + oy
 	_put("leg_b", -3.4, 5 + oy, lb); _put("leg_f", 2.4, 5 + oy, lf)
 	for q: String in ["_b", "_f"]:
@@ -129,10 +164,21 @@ func _process(dt: float) -> void:
 	_put("arm_f", 4.8, -6 + y, af); _put("slv_f", 4.8, -6 + y, af)
 	for n: String in ["head", "eyes", "face"]: _s[n].position = Vector2(0, -18 + y * 1.15)
 	_s.hair.position = Vector2(0, -14 + y * 1.15)
+	_s.mask.position = Vector2(2.6, -20 + y * 1.15)
 	_s.hat.position = Vector2(0, -28 + y * 1.15)
-	_s.item.position = Vector2(4.8, -6 + y) + Vector2(2, 14).rotated(af)
-	_s.item.rotation = af + 1.0
-	_s.item.scale = Vector2(0.3, 0.3)
+	if _gun:
+		_s.item.centered = false
+		_s.item.offset = Vector2(-10, -16)
+		_s.item.position = Vector2(4.8, -6 + y) + Vector2(-sin(af), cos(af)) * (10.0 - _kick * 3.0)
+		_s.item.rotation = af + PI / 2
+		_s.item.scale = Vector2(0.42, 0.42)
+	else:
+		_s.item.centered = true
+		_s.item.offset = Vector2.ZERO
+		var big := Db.kind(hold) == "tool"
+		_s.item.position = Vector2(4.8, -6 + y) + Vector2(5 if big else 2, 15).rotated(af)
+		_s.item.rotation = af + 1.0
+		_s.item.scale = Vector2(0.42, 0.42) if big else Vector2(0.3, 0.3)
 	_s.item.visible = hold > 0 and not ride
 	if ride: _s.vehicle.position = Vector2(0 if ride == 280 else -4, 5 + bob * 0.5)
 
@@ -146,7 +192,12 @@ func _draw() -> void:
 		var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 0.5
 		draw_set_transform(Vector2(-w / 2, -40), 0, Vector2(0.5, 0.5))
 		draw_string_outline(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, Color("2b1a3f"))
-		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("fff4e3"))
+		draw_string(f, Vector2.ZERO, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, tag)
+		draw_set_transform(Vector2.ZERO)
+	if alert > 0.0:
+		draw_set_transform(Vector2(0, -46 - sin(alert * 14.0) * 2.0))
+		draw_string_outline(UiKit.head, Vector2(-5, 0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, UiKit.INK)
+		draw_string(UiKit.head, Vector2(-5, 0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UiKit.LEMON)
 		draw_set_transform(Vector2.ZERO)
 	if show_hp and hp < 100.0:
 		draw_rect(Rect2(-16, -38, 32, 4), Color("2b1a3f"))
@@ -159,3 +210,28 @@ func _draw() -> void:
 		draw_set_transform(Vector2(r.position.x + 7, r.position.y + 14), 0, Vector2(0.5, 0.5))
 		draw_multiline_string(f, Vector2.ZERO, _bubble, HORIZONTAL_ALIGNMENT_CENTER, s.x * 2 + 1, 21, -1, Color("2b1a3f"))
 		draw_set_transform(Vector2.ZERO)
+
+## Freezes the figure on the floor. `f` is the direction it fell.
+func fall(f: int) -> void:
+	dead = true
+	facing = f
+	label = ""
+	show_hp = false
+	alert = 0.0
+	_bubble_t = 0.0
+	_body.modulate = Color(0.82, 0.74, 0.8)
+	_body.scale = Vector2(0.95 * f, 0.95)
+	_body.rotation = -PI / 2 * f
+	_body.position.y = 13
+	_s.eyes.texture = Db.part("eyes_shut")
+	_s.item.visible = false
+	_put("arm_f", 4.8, -6, -2.0); _put("slv_f", 4.8, -6, -2.0); _put("arm_b", -5.6, -6, 0.9); _put("slv_b", -5.6, -6, 0.9)
+	_put("leg_f", 2.4, 5, -0.5); _put("leg_b", -3.4, 5, 0.35)
+	_s.top.position = Vector2(-0.5, -1); _s.neck.position = _s.top.position
+	for n: String in ["head", "eyes", "face"]: _s[n].position = Vector2(0, -18)
+	_s.hair.position = Vector2(0, -14); _s.hat.position = Vector2(0, -28); _s.mask.position = Vector2(2.6, -20)
+	for q: String in ["_b", "_f"]:
+		var L: Sprite2D = _s["leg" + q]
+		_s["shoe" + q].position = L.position + Vector2(0, 10).rotated(L.rotation)
+		_s["shoe" + q].rotation = L.rotation
+	queue_redraw()

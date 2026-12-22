@@ -3,8 +3,8 @@ import { Client } from '@heroiclabs/nakama-js';
 import { build } from '../server/node_modules/esbuild/lib/main.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-await build({ entryPoints: [new URL('../server/src/world.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: '/tmp/snowbird-world.mjs' });
-export const W = await import('/tmp/snowbird-world.mjs');
+await build({ entryPoints: [new URL('../server/src/world.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: `/tmp/snowbird-world-${process.pid}.mjs` });
+export const W = await import(`/tmp/snowbird-world-${process.pid}.mjs`);
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const HOST = process.env.HOST || '127.0.0.1', PORT = process.env.PORT || '7350';
 export const sql = q => execFileSync('psql', ['-h', '127.0.0.1', '-p', '5433', '-U', 'postgres', 'nakama', '-tAc', q]).toString().trim();
@@ -53,7 +53,13 @@ export class Bot {
     }
     for (let k = 0; k < 12; k++) { this.vx = 0; for (let j = 0; j < 6; j++) W.step(this.world, this, 20, 40, 1 / 60); await this.send(1, { x: this.x, y: this.y, f: 1, a: '' }); await sleep(60); }
   }
-  async travel(to) { this.go = null; await this.act('travel', { to }); const n = this.log.length; await this.until(() => this.log.some(([o, d], i) => o === 32 && d.to === to), 'go ' + to); this.log = []; await this.enter(); }
+  async go(px) { // one snapshot step towards a pixel, opening cheap doors on the way
+    const f = Math.sign(px - this.x) || 1; this.vx = f * Math.min(155, Math.abs(px - this.x) * 10); const vx = this.vx, tx = Math.floor((this.x + f * 26) / 32), ty = Math.floor((this.y + 12) / 32);
+    if (this.world.fg[ty * this.world.w + tx] === 106) await this.send(2, { x: tx, y: ty }); else for (let k = 0; k < 6; k++) { const x = this.x, g = W.step(this.world, this, 20, 40, 1 / 60); if (x === this.x && g) this.vy = -430; this.vx = vx; }
+    await this.send(1, { x: this.x, y: this.y, f, a: 'run' }); await sleep(100);
+  }
+  async jump() { this.vy = -430; for (let k = 0; k < 9; k++) { this.vx = 0; for (let j = 0; j < 6; j++) W.step(this.world, this, 20, 40, 1 / 60); await this.send(1, { x: this.x, y: this.y, f: 1, a: 'jump' }); await sleep(100); } }
+  async travel(to) { await this.act('travel', { to }); const n = this.log.length; await this.until(() => this.log.some(([o, d], i) => o === 32 && d.to === to), 'go ' + to); this.log = []; await this.enter(); }
   async breakTile(x, y, max = 80) { const i = y * this.world.w + x, was = this.world.fg[i]; for (let k = 0; k < max && this.world.fg[i] === was; k++) { await this.send(2, { x, y }); await sleep(190); } return this.world.fg[i] !== was; }
   close() { try { this.socket.disconnect(false); } catch (_) {} }
 }

@@ -1,6 +1,6 @@
 # Snowbird '84
 
-A multiplayer 2D sandbox set in 1980s Miami, played in the browser. Godot 4 client, Nakama server.
+A violent multiplayer 2D crime sandbox set in the cocaine war of 1980s Miami, played in the browser. Godot 4 client, Nakama server.
 
 ## Put it online (Render)
 
@@ -24,8 +24,9 @@ python3 -m http.server 8080 -d client/build     # open http://localhost:8080/?po
 
 ```
 cd tests && npm ci
-node server.test.mjs        # 12 scenarios over real sockets
+node server.test.mjs        # 18 scenarios over real sockets
 node load.mjs 30            # 30 players in one world
+node cpu.mjs                # server load with players in several worlds
 node restart.mjs before     # restart the server, then: node restart.mjs after
 ```
 
