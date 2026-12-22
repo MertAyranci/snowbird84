@@ -10,6 +10,7 @@ var dark := 0.0
 var fixed := -1.0 # the title screen always shows dusk
 var _sky := ColorRect.new()
 var _mat := ShaderMaterial.new()
+var _edge := ShaderMaterial.new()
 var _layers: Array = []
 var _drift := 0.0
 const SETS := {
@@ -23,6 +24,9 @@ const KEYS := [ # time of day, top, bottom, darkness
 
 func _ready() -> void:
 	layer = -10
+	# Tiling also wraps the bottom row onto the top edge, which shows as a thin line across the sky.
+	_edge.shader = Shader.new()
+	_edge.shader.code = "shader_type canvas_item; void fragment() { COLOR.a *= step(TEXTURE_PIXEL_SIZE.y, UV.y); }"
 	var sh := Shader.new()
 	sh.code = """shader_type canvas_item;
 uniform vec3 top : source_color; uniform vec3 bot : source_color; uniform float sun_y; uniform float dark; uniform float aspect = 1.7; uniform float moon;
@@ -61,6 +65,7 @@ func _add(n: String, f: float, y: float, a: float, lit: bool) -> void:
 	t.texture = load("res://assets/bg/%s.png" % n)
 	t.stretch_mode = TextureRect.STRETCH_TILE
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if n != "club": t.material = _edge
 	add_child(t)
 	_layers.append({"node": t, "f": f, "y": y, "a": a, "lit": lit, "n": n})
 

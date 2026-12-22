@@ -48,6 +48,8 @@ func _ready() -> void:
 		if (host == "127.0.0.1" or host == "localhost") and l[3] != null: port = int(l[3])
 	client = Nakama.create_client(KEY, host, port, scheme, 12, NakamaLogger.LOG_LEVEL.ERROR)
 	client.auto_retry = false
+	# Browsers unpack compressed replies themselves. Godot would try again and fail when a host adds gzip.
+	Nakama.get_client_adapter().child_entered_tree.connect(func(n: Node) -> void: if OS.has_feature("web") and n is HTTPRequest: n.accept_gzip = false)
 
 func now() -> float:
 	return Time.get_unix_time_from_system() * 1000.0 + _offset
@@ -82,7 +84,7 @@ func login(n: String, password: String, create: bool) -> String:
 		var e := s.get_exception()
 		if e.status_code == 401 or e.status_code == 404: return "No match for that name and password."
 		if e.status_code == 409 or e.message.contains("already"): return "That name is taken."
-		return "The city is waking up. Try again in a few seconds." if e.status_code <= 0 or e.status_code >= 500 else e.message
+		return "The city is waking up. Try again in a few seconds." if e.status_code < 100 or e.status_code >= 500 else e.message
 	_keep(s)
 	return ""
 

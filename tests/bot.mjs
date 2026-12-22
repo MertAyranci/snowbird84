@@ -14,12 +14,12 @@ const accountKey = (n, p) => { n = n.toLowerCase(); let h = `snowbird84:${n}:${p
 export class Bot {
   constructor(name) { this.name = name; this.log = []; this.others = {}; this.snap = { p: [], m: [] }; this.self = {}; this.drops = []; }
   async login() {
-    this.client = new Client('snowbird', HOST, PORT, false);
+    this.client = new Client('snowbird', HOST, PORT, !!process.env.SSL);
     this.session = await this.client.authenticateCustom(accountKey(this.name, 'password-' + this.name), true, this.name);
     this.id = this.session.user_id; return this;
   }
   async connect() {
-    this.socket = this.client.createSocket(false, false); this.socket.onmatchdata = m => this.on(m.op_code, JSON.parse(new TextDecoder().decode(m.data)));
+    this.socket = this.client.createSocket(!!process.env.SSL, false); this.socket.onmatchdata = m => this.on(m.op_code, JSON.parse(new TextDecoder().decode(m.data)));
     this.socket.ondisconnect = () => { this.gone = true; }; this.socket.onmatchpresence = () => {};
     await this.socket.connect(this.session, true); await this.enter(); return this;
   }
