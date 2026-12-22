@@ -30,7 +30,7 @@ class Pen {
     for (let x = 0; x < w.w; x++) { this.f(x, this.g, top); for (let y = this.g + 1; y < w.h; y++) { this.f(x, y, under); this.b(x, y, wall); } this.f(x, w.h - 1, 1); this.f(x, w.h - 2, 1); }
   }
   palm(x: number, tall: number) { for (let k = 1; k <= tall; k++) this.put(x, 130, k); this.put(x, 132, tall + 1); }
-  cypress(x: number, tall: number) { for (let k = 1; k <= tall; k++) this.put(x, 131, k); this.put(x, 133, tall + 1); this.put(x - 1, 133, tall); this.put(x + 1, 133, tall); }
+  cypress(x: number, tall: number) { for (let k = 1; k <= tall; k++) this.put(x, 131, k); this.put(x, 133, tall + 1); }
   // A deco building in cross-section: open doorways, windows, one platform stair per floor.
   building(x: number, w: number, floors: number, o: { block: number; wall: number; trim?: number; floor?: number; window?: number }) {
     const fh = 6, top = this.g - floors * fh;

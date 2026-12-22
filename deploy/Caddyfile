@@ -1,0 +1,18 @@
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	@api path /v2/* /ws /healthcheck
+	handle @api {
+		reverse_proxy 127.0.0.1:7350
+	}
+	handle {
+		root * {$WEB_ROOT:/srv}
+		header Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		file_server {
+			precompressed br
+		}
+	}
+}

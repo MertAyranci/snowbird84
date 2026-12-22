@@ -2,17 +2,20 @@
 import { Client } from '@heroiclabs/nakama-js';
 import { build } from '../server/node_modules/esbuild/lib/main.js';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 await build({ entryPoints: [new URL('../server/src/world.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: '/tmp/snowbird-world.mjs' });
 export const W = await import('/tmp/snowbird-world.mjs');
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const HOST = process.env.HOST || '127.0.0.1', PORT = process.env.PORT || '7350';
 export const sql = q => execFileSync('psql', ['-h', '127.0.0.1', '-p', '5433', '-U', 'postgres', 'nakama', '-tAc', q]).toString().trim();
 
+const accountKey = (n, p) => { n = n.toLowerCase(); let h = `snowbird84:${n}:${p}`; for (let k = 0; k < 20000; k++) h = createHash('sha256').update(h + n).digest('hex'); return h; }; // same as net.gd
+
 export class Bot {
   constructor(name) { this.name = name; this.log = []; this.others = {}; this.snap = { p: [], m: [] }; this.self = {}; this.drops = []; }
   async login() {
     this.client = new Client('snowbird', HOST, PORT, false);
-    this.session = await this.client.authenticateEmail(`${this.name.toLowerCase()}@players.snowbird.invalid`, 'password-' + this.name, true, this.name);
+    this.session = await this.client.authenticateCustom(accountKey(this.name, 'password-' + this.name), true, this.name);
     this.id = this.session.user_id; return this;
   }
   async connect() {

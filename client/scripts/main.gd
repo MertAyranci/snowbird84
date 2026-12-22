@@ -13,6 +13,7 @@ var _btns: Array[Button] = []
 var _retry := 0
 
 func _ready() -> void:
+	_back.fixed = 0.8
 	add_child(_back)
 	_ui.layer = 20
 	_root.theme = UiKit.theme()
@@ -37,6 +38,8 @@ func _title() -> void:
 	a.add_theme_color_override("font_shadow_color", Color("ff2f8f", 0.55))
 	a.add_theme_constant_override("shadow_outline_size", 16)
 	var b := UiKit.label("Miami belongs to whoever shows up", 40, Color("8ff4ff"), UiKit.script_font)
+	b.add_theme_constant_override("outline_size", 8)
+	b.add_theme_color_override("font_outline_color", Color("2a1758"))
 	for l: Label in [a, b]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)

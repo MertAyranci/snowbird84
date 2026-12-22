@@ -68,12 +68,19 @@ func remember(k: String, v: Variant) -> void:
 func recall(k: String, d: Variant = null) -> Variant:
 	return _cfg().get_value("s", k, d)
 
+## The password never leaves the browser. The server stores only this slow hash of name and password,
+## which also spares a tiny server the cost of hashing.
+static func account_key(n: String, password: String) -> String:
+	var h := "snowbird84:%s:%s" % [n.to_lower(), password]
+	for k in 20000: h = (h + n.to_lower()).sha256_text()
+	return h
+
 ## Returns "" on success or a message for the player.
 func login(n: String, password: String, create: bool) -> String:
-	var s: NakamaSession = await client.authenticate_email_async(n.to_lower() + "@players.snowbird.invalid", password, n if create else null, create)
+	var s: NakamaSession = await client.authenticate_custom_async(account_key(n, password), n if create else null, create)
 	if s.is_exception():
 		var e := s.get_exception()
-		if e.status_code == 401 or e.status_code == 404: return "Wrong password." if not create else "That name is taken."
+		if e.status_code == 401 or e.status_code == 404: return "No match for that name and password."
 		if e.status_code == 409 or e.message.contains("already"): return "That name is taken."
 		return "The city is waking up. Try again in a few seconds." if e.status_code <= 0 or e.status_code >= 500 else e.message
 	_keep(s)

@@ -438,9 +438,11 @@ func _click() -> void:
 	for q: int in mobs:
 		if (mobs[q].node as Node2D).position.distance_to(m) < 30: _held_break = true; return
 	for id: String in others:
-		if Rect2((others[id].node as Node2D).position - Vector2(14, 30), Vector2(28, 54)).has_point(m): hud.player_menu(id, others[id].node.label); return
+		if Rect2((others[id].node as Node2D).position - Vector2(16, 46), Vector2(32, 70)).has_point(m): hud.player_menu(id, others[id].node.label); return
 	var o := world.object_at(m)
-	if o.x >= 0:
+	# Tall objects should not get in the way of building in the empty tiles behind them.
+	var building: bool = world.builder() and world.tile(t.x, t.y) == 0 and k in ["block", "bg", "platform", "deco", "door", "seed"]
+	if o.x >= 0 and not building:
 		if Vector2(o.x * 32 + 16, o.y * 32 + 16).distance_to(pos) > 150: hud.toast("Too far away. Walk closer.", false); return
 		if int(Db.item(world.tile(o.x, o.y)).id) == 100: hud.open_map()
 		else: Net.act("open", {"x": o.x, "y": o.y})

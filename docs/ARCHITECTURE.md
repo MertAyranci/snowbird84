@@ -50,3 +50,11 @@ The match ticks 10 times a second. Clients draw other players about 150 ms in th
 
 Nakama copies a JavaScript match's returned state on every tick. World state is therefore kept in
 module memory (each match has its own VM), and only a stub is returned to Nakama.
+
+## Accounts
+
+A player has a name and a password. The browser turns both into a key with 20,000 rounds of SHA-256 and signs in
+with that key, so the password itself is never sent or stored. Nakama's own email sign-in hashes on the server with
+bcrypt, which takes about half a second of CPU per sign-in: too slow for a free host with a tenth of a CPU.
+The trade-off is that someone who steals the database could sign in with the stored keys, so a database leak means
+resetting accounts. There is no password reset by email yet.

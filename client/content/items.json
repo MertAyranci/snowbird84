@@ -40,7 +40,7 @@
 {"id":54,"key":"porthole","name":"Porthole Window","kind":"bg","hard":3,"price":10,"grow":150},
 {"id":55,"key":"wall_wood","name":"Wood Paneling","kind":"bg","hard":3,"price":4,"grow":60},
 {"id":56,"key":"wall_palm","name":"Banana Leaf Wallpaper","kind":"bg","hard":3,"price":9,"grow":150},
-{"id":57,"key":"wall_grid","name":"Laser Grid Wall","kind":"bg","hard":3,"price":14,"grow":240,"light":"8a3fff"},
+{"id":57,"key":"wall_grid","name":"Laser Grid Wall","kind":"bg","hard":3,"price":14,"grow":240},
 {"id":58,"key":"mural","name":"Sunset Mural","kind":"bg","hard":3,"price":16,"grow":240},
 {"id":59,"key":"wall_brick","name":"Brick Wall","kind":"bg","hard":3,"price":4,"grow":60},
 {"id":60,"key":"wall_concrete","name":"Concrete Wall","kind":"bg","hard":3,"price":3,"grow":45},

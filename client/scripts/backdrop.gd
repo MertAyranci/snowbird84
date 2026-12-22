@@ -7,6 +7,7 @@ var indoor := false
 var env := {"cloud": 0.3, "rain": 0.0}
 var cam := Vector2.ZERO
 var dark := 0.0
+var fixed := -1.0 # the title screen always shows dusk
 var _sky := ColorRect.new()
 var _mat := ShaderMaterial.new()
 var _layers: Array = []
@@ -64,7 +65,7 @@ func _add(n: String, f: float, y: float, a: float, lit: bool) -> void:
 	_layers.append({"node": t, "f": f, "y": y, "a": a, "lit": lit, "n": n})
 
 func _process(dt: float) -> void:
-	var t := Db.tod()
+	var t := fixed if fixed >= 0.0 else Db.tod()
 	var k := 0
 	while k < KEYS.size() - 2 and t > KEYS[k + 1][0]: k += 1
 	var w: float = inverse_lerp(KEYS[k][0], KEYS[k + 1][0], t)
